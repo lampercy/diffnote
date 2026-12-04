@@ -67,11 +67,19 @@
         </div>
         <div class="toolbar-actions">
           <span id="save-status" class="save-status">Saved</span>
+          <button id="open-diff-search" class="icon-button" type="button" aria-controls="diff-search" aria-expanded="false" disabled>Find in diff</button>
           <button id="copy-review" class="primary-button" type="button" disabled>
             Copy review
             <kbd>Ctrl Shift Enter</kbd>
           </button>
         </div>
+        <form id="diff-search" class="diff-search" role="search" aria-label="Search the selected diff" hidden>
+          <input id="diff-search-input" type="search" aria-label="Find in diff" placeholder="Find text in diff" autocomplete="off">
+          <output id="diff-search-status" role="status" for="diff-search-input"></output>
+          <button id="previous-diff-match" class="icon-button" type="button" aria-label="Previous matching line" disabled>↑</button>
+          <button id="next-diff-match" class="icon-button" type="submit" aria-label="Next matching line" disabled>↓</button>
+          <button id="close-diff-search" class="icon-button" type="button" aria-label="Close diff search">×</button>
+        </form>
       </header>
       <div id="status-banner" class="status-banner" hidden></div>
       <section id="diff-root" class="diff-root"></section>

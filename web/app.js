@@ -28,6 +28,8 @@ const state = {
   hasWorkingChanges: false,
   files: [],
   fileSearch: "",
+  diffSearch: "",
+  diffMatchIndex: 0,
   comments: [],
   orphans: [],
   selectedRef: "",
@@ -68,6 +70,13 @@ const elements = {
   reviewPane: document.querySelector(".review-pane"),
   commitHeading: document.querySelector("#commit-heading"),
   copyReview: document.querySelector("#copy-review"),
+  openDiffSearch: document.querySelector("#open-diff-search"),
+  diffSearchForm: document.querySelector("#diff-search"),
+  diffSearchInput: document.querySelector("#diff-search-input"),
+  diffSearchStatus: document.querySelector("#diff-search-status"),
+  previousDiffMatch: document.querySelector("#previous-diff-match"),
+  nextDiffMatch: document.querySelector("#next-diff-match"),
+  closeDiffSearch: document.querySelector("#close-diff-search"),
   saveStatus: document.querySelector("#save-status"),
   statusBanner: document.querySelector("#status-banner"),
   diffRoot: document.querySelector("#diff-root"),
@@ -215,6 +224,7 @@ async function loadCommits() {
   const requestedSearch = state.commitSearch;
   elements.commitList.replaceChildren(loadingMessage("Loading commits..."));
   state.commit = null;
+  closeDiffSearch();
   state.hasWorkingChanges = false;
   state.files = [];
   renderFiles();
@@ -372,6 +382,8 @@ async function selectCommit(hash) {
   }
   const sequence = ++state.loadSequence;
   state.commit = null;
+  closeDiffSearch();
+  elements.openDiffSearch.disabled = true;
   state.files = [];
   renderFiles();
   state.contextLines = state.settings.contextLines;
@@ -497,6 +509,7 @@ function renderDiff(focusCommentID = "") {
   const viewport = captureDiffViewport();
   disposeVirtualDiff();
   elements.diffRoot.replaceChildren();
+  elements.openDiffSearch.disabled = !state.commit?.files?.length;
   if (!state.commit) {
     elements.diffRoot.append(emptyState("No commit selected", "Select a commit to start reviewing."));
     return;
@@ -512,10 +525,70 @@ function renderDiff(focusCommentID = "") {
 
   renderVirtualDiff(state.commit.files);
   restoreDiffViewport(viewport);
+  renderDiffSearchStatus();
   updateCopyButton();
   if (focusCommentID) {
     requestAnimationFrame(() => document.querySelector(`[data-comment-id="${CSS.escape(focusCommentID)}"] textarea`)?.focus({ preventScroll: true }));
   }
+}
+
+function openDiffSearch() {
+  elements.diffSearchForm.hidden = false;
+  elements.openDiffSearch.setAttribute("aria-expanded", "true");
+  elements.diffSearchInput.select();
+  elements.diffSearchInput.focus();
+}
+
+function closeDiffSearch() {
+  elements.diffSearchForm.hidden = true;
+  elements.openDiffSearch.setAttribute("aria-expanded", "false");
+  elements.diffSearchInput.value = "";
+  const hadQuery = Boolean(state.diffSearch);
+  state.diffSearch = "";
+  state.diffMatchIndex = 0;
+  if (hadQuery && state.commit) renderDiff();
+}
+
+function renderDiffSearchStatus() {
+  const count = state.diffSearch ? state.virtualDiff.searchMatches.length : 0;
+  elements.previousDiffMatch.disabled = elements.nextDiffMatch.disabled = count === 0;
+  elements.diffSearchStatus.textContent = count
+    ? `${state.diffMatchIndex + 1} of ${count} matching lines`
+    : state.diffSearch ? "No matching lines" : "";
+}
+
+function activeDiffMatchRow() {
+  const virtual = state.virtualDiff;
+  const match = virtual?.searchMatches[state.diffMatchIndex];
+  if (!match) return null;
+  return virtual.mounted.get(match.blockIndex)?.querySelectorAll(".line-row")[match.lineIndex];
+}
+
+function revealDiffMatch() {
+  const virtual = state.virtualDiff;
+  const match = virtual?.searchMatches[state.diffMatchIndex];
+  if (!match) return;
+  virtual.container.querySelector(".diff-search-match")?.classList.remove("diff-search-match");
+  const pane = elements.reviewPane;
+  if (!virtual.mounted.has(match.blockIndex)) {
+    const containerTop = virtual.container.getBoundingClientRect().top - pane.getBoundingClientRect().top + pane.scrollTop;
+    pane.scrollTop = containerTop + virtual.heightIndex.sum(match.blockIndex);
+    updateVirtualDiff();
+  }
+  const row = activeDiffMatchRow();
+  if (!row) return;
+  row.classList.add("diff-search-match");
+  const toolbarBottom = elements.diffSearchForm.closest(".review-toolbar").getBoundingClientRect().bottom;
+  const viewportBottom = pane.getBoundingClientRect().bottom;
+  pane.scrollTop += row.getBoundingClientRect().top - (toolbarBottom + (viewportBottom - toolbarBottom) / 2);
+  renderDiffSearchStatus();
+}
+
+function moveDiffMatch(direction) {
+  const count = state.virtualDiff?.searchMatches.length || 0;
+  if (!count) return;
+  state.diffMatchIndex = (state.diffMatchIndex + direction + count) % count;
+  revealDiffMatch();
 }
 
 function renderDescription(body) {
@@ -534,9 +607,12 @@ function renderVirtualDiff(files) {
   const previous = state.virtualDiff?.files === files ? state.virtualDiff : null;
   const priorHeights = new Map(previous?.blocks.map((block, index) => [block.key, previous.heights[index]]) || []);
   const blocks = [];
+  const searchMatches = [];
+  const matchesSearch = (line) => line.content.toLowerCase().includes(state.diffSearch);
   for (const [fileIndex, file] of files.entries()) {
     const first = blocks.length;
-    if (state.settings.collapseViewed && state.viewed.has(fileViewKey(file))) {
+    if (state.settings.collapseViewed && state.viewed.has(fileViewKey(file)) &&
+        !(state.diffSearch && file.hunks.some((hunk) => hunk.lines.some(matchesSearch)))) {
       blocks.push({ file, collapsed: true, showHeader: true, key: `${fileIndex}:collapsed` });
       blocks[first].last = true;
       continue;
@@ -549,14 +625,21 @@ function renderVirtualDiff(files) {
     for (const [hunkIndex, hunk] of file.hunks.entries()) {
       const expandable = hasOmittedContextBefore(file.hunks, hunkIndex);
       for (let start = 0; start < hunk.lines.length; start += virtualBlockLines) {
-        blocks.push({ file, hunk, lines: hunk.lines.slice(start, start + virtualBlockLines), showHeader, showHunk: start === 0, expandable, key: `${fileIndex}:${hunkIndex}:${start}` });
+        const lines = hunk.lines.slice(start, start + virtualBlockLines);
+        if (state.diffSearch) {
+          lines.forEach((line, lineIndex) => {
+            if (matchesSearch(line)) searchMatches.push({ blockIndex: blocks.length, lineIndex });
+          });
+        }
+        blocks.push({ file, hunk, lines, showHeader, showHunk: start === 0, expandable, key: `${fileIndex}:${hunkIndex}:${start}` });
         showHeader = false;
       }
     }
     if (blocks.length > first) blocks[blocks.length - 1].last = true;
   }
   const heights = blocks.map((block) => priorHeights.get(block.key) ?? (block.collapsed || block.binary ? 70 : block.lines.length * state.settings.lineHeight + (block.showHeader ? 48 : 0) + (block.showHunk ? 30 : 0) + (block.last ? 19 : 0)));
-  state.virtualDiff = { files, blocks, heights, heightIndex: createHeightIndex(heights), start: 0, end: 0, container: null, scheduled: false, mounted: new Map(), observer: null };
+  state.diffMatchIndex = Math.min(state.diffMatchIndex, Math.max(0, searchMatches.length - 1));
+  state.virtualDiff = { files, blocks, searchMatches, heights, heightIndex: createHeightIndex(heights), start: 0, end: 0, container: null, scheduled: false, mounted: new Map(), observer: null };
   const container = document.createElement("div");
   container.className = "virtual-diff";
   state.virtualDiff.container = container;
@@ -624,6 +707,7 @@ function updateVirtualDiff() {
     }
   }
   virtual.container.append(bottom);
+  activeDiffMatchRow()?.classList.add("diff-search-match");
   restoreDiffViewport(viewport, false);
 }
 
@@ -1310,7 +1394,6 @@ function applySettings() {
   root.style.setProperty("--sidebar-width", `${state.settings.sidebarWidth}px`);
   root.style.setProperty("--commit-list-height", `${state.settings.commitListHeight}px`);
   root.classList.toggle("no-wrap", !state.settings.wrapLines);
-  root.classList.toggle("collapse-viewed", state.settings.collapseViewed);
 }
 
 function enableSplitResize(resizer, setting, minimum, maximum) {
@@ -1504,6 +1587,33 @@ elements.commitList.addEventListener("scroll", () => {
   }
 });
 elements.reviewPane.addEventListener("scroll", scheduleVirtualDiff, { passive: true });
+elements.openDiffSearch.addEventListener("click", openDiffSearch);
+elements.diffSearchInput.addEventListener("input", () => {
+  const query = elements.diffSearchInput.value.toLowerCase();
+  if (query === state.diffSearch) return;
+  state.diffSearch = query;
+  state.diffMatchIndex = 0;
+  renderDiff();
+  revealDiffMatch();
+});
+elements.diffSearchForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  moveDiffMatch(1);
+});
+elements.previousDiffMatch.addEventListener("click", () => moveDiffMatch(-1));
+elements.closeDiffSearch.addEventListener("click", () => {
+  closeDiffSearch();
+  elements.openDiffSearch.focus();
+});
+elements.diffSearchForm.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") {
+    event.preventDefault();
+    elements.closeDiffSearch.click();
+  } else if (event.target === elements.diffSearchInput && event.key === "Enter" && !event.isComposing) {
+    event.preventDefault();
+    moveDiffMatch(event.shiftKey ? -1 : 1);
+  }
+});
 elements.fileSearch.addEventListener("input", () => {
   state.fileSearch = elements.fileSearch.value;
   renderFiles();
@@ -1538,6 +1648,11 @@ elements.settingsForm.addEventListener("submit", async (event) => {
 });
 elements.resetSettings.addEventListener("click", () => fillSettingsForm(defaultSettings));
 document.addEventListener("keydown", (event) => {
+  if ((event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey &&
+      event.key.toLowerCase() === "f" && !elements.openDiffSearch.disabled && !document.querySelector("dialog[open]")) {
+    event.preventDefault();
+    openDiffSearch();
+  }
   if ((event.ctrlKey || event.metaKey) && event.shiftKey && event.key === "Enter") {
     event.preventDefault();
     copyReview();

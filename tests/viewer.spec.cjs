@@ -119,6 +119,59 @@ test('history pagination preserves the visible card and scroll offset', async ({
   await expect(page.locator('.commit-card')).toHaveCount(200);
 });
 
+test('diff search navigates to matching lines outside the rendered viewport', async ({ page }) => {
+  await fixture(page, 4000);
+  await page.evaluate(() => {
+    const lines = state.commit.files[0].hunks[0].lines;
+    lines[999].content = ' const nonMatch = "findXme";';
+    lines[2499].content = ' const first = "Find.Me";';
+    lines[3799].content = ' const second = "find.me";';
+    renderDiff();
+  });
+  await expect(page.locator('.line-code').filter({ hasText: 'Find.Me' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Find in diff' }).click();
+  const search = page.getByRole('searchbox', { name: 'Find in diff' });
+  await search.fill('find.me');
+  const result = page.locator('#diff-search-status');
+  const match = page.locator('.diff-search-match');
+  await expect(result).toHaveText('1 of 2 matching lines');
+  await expect(match).toContainText('first');
+  const matchTop = await match.evaluate(el => el.getBoundingClientRect().top);
+  const toolbarBottom = await page.locator('.review-toolbar').evaluate(el => el.getBoundingClientRect().bottom);
+  expect(matchTop).toBeGreaterThan(toolbarBottom);
+  expect(matchTop).toBeLessThan(900);
+  await search.press('Enter');
+  await expect(result).toHaveText('2 of 2 matching lines');
+  await expect(match).toContainText('second');
+  await search.press('Shift+Enter');
+  await expect(match).toContainText('first');
+  await page.getByRole('button', { name: 'Previous matching line' }).click();
+  await expect(match).toContainText('second');
+  await search.fill('missing');
+  await expect(result).toHaveText('No matching lines');
+  await expect(match).toHaveCount(0);
+  await search.press('Escape');
+  await expect(search).toBeHidden();
+});
+
+test('diff search reveals matches in viewed files and restores collapse when closed', async ({ page }) => {
+  await fixture(page);
+  await page.evaluate(() => {
+    const file = state.commit.files[0];
+    state.viewed.add(fileViewKey(file));
+    renderDiff();
+  });
+  await expect(page.locator('.line-row')).toHaveCount(0);
+  await page.keyboard.press('ControlOrMeta+f');
+  const search = page.getByRole('searchbox', { name: 'Find in diff' });
+  await expect(search).toBeFocused();
+  await search.fill('value3850 =');
+  await expect(page.locator('.diff-search-match')).toContainText('value3850');
+  await page.getByRole('button', { name: 'Close diff search' }).click();
+  await expect(page.locator('.line-row')).toHaveCount(0);
+  await expect(page.getByRole('checkbox', { name: 'Viewed' })).toBeChecked();
+});
+
 test('virtual block boundaries have no extra separators or missing source lines', async ({ page }) => {
   await fixture(page, 125);
   await scroll(page, 800);
