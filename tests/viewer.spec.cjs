@@ -119,6 +119,57 @@ test('history pagination preserves the visible card and scroll offset', async ({
   await expect(page.locator('.commit-card')).toHaveCount(200);
 });
 
+test('iPad portrait leaves the viewport for the diff and opens navigation on demand', async ({ page }) => {
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await fixture(page);
+  await page.evaluate(() => {
+    const firstFile = state.commit.files[0];
+    state.commit.files.push({ ...firstFile, oldPath: 'second.js', newPath: 'second.js' });
+    state.files = state.commit.files.map(file => file.newPath);
+    state.commits = [{ hash: state.commit.hash, subject: state.commit.subject, parents: [] }];
+    state.commitTotal = 1;
+    renderCommitList();
+    renderFiles();
+    renderDiff();
+  });
+
+  const pane = page.locator('.review-pane');
+  const sidebar = page.locator('.sidebar');
+  const navigation = page.getByRole('button', { name: 'Commits & files' });
+  for (const viewport of [{ width: 768, height: 1024 }, { width: 1024, height: 1366 }]) {
+    await page.setViewportSize(viewport);
+    const bounds = await pane.boundingBox();
+    expect(bounds.width).toBe(viewport.width);
+    expect(bounds.y).toBeLessThan(140);
+    expect(bounds.y + bounds.height).toBeLessThanOrEqual(viewport.height);
+    const toolbar = await page.locator('.review-toolbar').boundingBox();
+    expect(toolbar.y + toolbar.height).toBeLessThan(viewport.height / 4);
+    await expect(sidebar).toBeHidden();
+  }
+
+  await navigation.click();
+  await expect(navigation).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.getByRole('navigation', { name: 'Commit history' })).toContainText('Fixture');
+  await page.keyboard.press('Escape');
+  await expect(sidebar).toBeHidden();
+  await expect(navigation).toBeFocused();
+
+  await navigation.click();
+  await page.getByRole('button', { name: 'second.js' }).click();
+  await expect(sidebar).toBeHidden();
+  const fileHeader = page.locator('.file-header').filter({ hasText: 'second.js' });
+  await expect(fileHeader).toBeInViewport();
+  await expect.poll(async () => {
+    const header = await fileHeader.boundingBox();
+    const toolbar = await page.locator('.review-toolbar').boundingBox();
+    return header.y - (toolbar.y + toolbar.height);
+  }).toBeGreaterThanOrEqual(-1);
+
+  await page.setViewportSize({ width: 1366, height: 1024 });
+  await expect(navigation).toBeHidden();
+  await expect(sidebar).toBeVisible();
+});
+
 test('Ctrl+F opens diff search from the history filter, which still searches unloaded pages', async ({ page }) => {
   const commits = Array.from({ length: 51 }, (_, i) => ({
     hash: `hash${i}`,

@@ -18,29 +18,33 @@
           <span id="repo-name">Loading repository...</span>
         </div>
       </div>
-      <section class="toolbar-field project-section">
-        <label for="project-select">Project</label>
-        <div class="project-picker">
-          <select id="project-select" aria-label="Select project"></select>
-          <button id="add-project" type="button" aria-label="Add project">+</button>
-        </div>
-      </section>
-      <section class="toolbar-field branch-section">
-        <label for="branch-source">Source</label>
-        <select id="branch-source" aria-label="Select local or remote source"></select>
-      </section>
-      <section class="toolbar-field branch-section branch-search-field">
-        <label for="branch-search">Search branches</label>
-        <input id="branch-search" type="search" placeholder="Filter branch names" aria-label="Search branches" autocomplete="off">
-      </section>
-      <section class="toolbar-field branch-section">
-        <label for="branch-select">Branch</label>
-        <select id="branch-select" aria-label="Select branch"></select>
-      </section>
+      <div class="project-controls">
+        <section class="toolbar-field project-section">
+          <label for="project-select">Project</label>
+          <div class="project-picker">
+            <select id="project-select" aria-label="Select project"></select>
+            <button id="add-project" type="button" aria-label="Add project">+</button>
+          </div>
+        </section>
+        <section class="toolbar-field branch-section">
+          <label for="branch-source">Source</label>
+          <select id="branch-source" aria-label="Select local or remote source"></select>
+        </section>
+        <section class="toolbar-field branch-section branch-search-field">
+          <label for="branch-search">Search branches</label>
+          <input id="branch-search" type="search" placeholder="Filter branch names" aria-label="Search branches" autocomplete="off">
+        </section>
+        <section class="toolbar-field branch-section">
+          <label for="branch-select">Branch</label>
+          <select id="branch-select" aria-label="Select branch"></select>
+        </section>
+      </div>
+      <button id="toggle-sidebar" class="sidebar-settings sidebar-toggle" type="button" aria-controls="review-sidebar" aria-expanded="false">Commits &amp; files</button>
       <button id="open-settings" class="sidebar-settings" type="button" aria-label="Open settings">Settings</button>
     </header>
     <div class="app-body">
-      <aside class="sidebar">
+      <div id="sidebar-backdrop" class="sidebar-backdrop" aria-hidden="true"></div>
+      <aside id="review-sidebar" class="sidebar" aria-label="Commits and files" tabindex="-1">
        <div class="list-heading">
          <span>Commits</span>
          <span id="commit-count"></span>

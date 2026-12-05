@@ -66,8 +66,12 @@ const elements = {
   fileSearch: document.querySelector("#file-search"),
   fileCount: document.querySelector("#file-count"),
   fileList: document.querySelector("#file-list"),
+  sidebar: document.querySelector("#review-sidebar"),
+  sidebarToggle: document.querySelector("#toggle-sidebar"),
+  sidebarBackdrop: document.querySelector("#sidebar-backdrop"),
   commitFileResizer: document.querySelector("#commit-file-resizer"),
   reviewPane: document.querySelector(".review-pane"),
+  reviewToolbar: document.querySelector(".review-toolbar"),
   commitHeading: document.querySelector("#commit-heading"),
   copyReview: document.querySelector("#copy-review"),
   openDiffSearch: document.querySelector("#open-diff-search"),
@@ -495,10 +499,20 @@ function scrollToFile(path) {
     showToast("This file has no textual diff in the selected commit.");
     return;
   }
-  const offset = virtual.heights.slice(0, index).reduce((sum, height) => sum + height, 0);
+  setSidebarOpen(false);
+  const offset = virtual.heightIndex.sum(index) - elements.reviewToolbar.offsetHeight;
   const containerTop = virtual.container.getBoundingClientRect().top - elements.reviewPane.getBoundingClientRect().top + elements.reviewPane.scrollTop;
   elements.reviewPane.scrollTop = containerTop + offset;
   scheduleVirtualDiff();
+}
+
+function setSidebarOpen(open) {
+  const toggle = elements.sidebarToggle;
+  if ((toggle.getAttribute("aria-expanded") === "true") === open) return;
+  toggle.setAttribute("aria-expanded", String(open));
+  elements.sidebar.parentElement.classList.toggle("sidebar-open", open);
+  if (open) elements.sidebar.focus({ preventScroll: true });
+  else if (elements.sidebar.contains(document.activeElement)) toggle.focus({ preventScroll: true });
 }
 
 function renderCommitHeading() {
@@ -590,7 +604,7 @@ function revealDiffMatch() {
   const row = activeDiffMatchRow();
   if (!row) return;
   row.classList.add("diff-search-match");
-  const toolbarBottom = elements.diffSearchForm.closest(".review-toolbar").getBoundingClientRect().bottom;
+  const toolbarBottom = elements.reviewToolbar.getBoundingClientRect().bottom;
   const viewportBottom = pane.getBoundingClientRect().bottom;
   pane.scrollTop += row.getBoundingClientRect().top - (toolbarBottom + (viewportBottom - toolbarBottom) / 2);
   renderDiffSearchStatus();
@@ -862,7 +876,7 @@ function disposeVirtualDiff() {
 
 function captureDiffViewport() {
   if (!state.virtualDiff?.container?.isConnected) return null;
-  const top = elements.reviewPane.getBoundingClientRect().top + document.querySelector(".review-toolbar").getBoundingClientRect().height;
+  const top = elements.reviewPane.getBoundingClientRect().top + elements.reviewToolbar.getBoundingClientRect().height;
   const rows = [...elements.diffRoot.querySelectorAll(".line-row[data-anchor]")];
   const row = rows.find(row => row.getBoundingClientRect().top >= top);
   return row ? { key: row.dataset.anchor, top: row.getBoundingClientRect().top } : null;
@@ -1604,12 +1618,20 @@ elements.projectForm.addEventListener("submit", async (event) => {
   }
 });
 elements.copyReview.addEventListener("click", copyReview);
+elements.sidebarToggle.addEventListener("click", () => setSidebarOpen(elements.sidebarToggle.getAttribute("aria-expanded") !== "true"));
+elements.sidebarBackdrop.addEventListener("click", () => setSidebarOpen(false));
+elements.commitList.addEventListener("click", (event) => {
+  if (event.target.closest(".commit-card")) setSidebarOpen(false);
+});
 elements.commitList.addEventListener("scroll", () => {
   if (elements.commitList.scrollTop + elements.commitList.clientHeight >= elements.commitList.scrollHeight - 240) {
     void loadMoreCommits();
   }
 });
 elements.reviewPane.addEventListener("scroll", scheduleVirtualDiff, { passive: true });
+elements.reviewPane.addEventListener("focusin", () => {
+  if (elements.sidebarToggle.offsetWidth) setSidebarOpen(false);
+});
 elements.openDiffSearch.addEventListener("click", openDiffSearch);
 elements.diffSearchInput.addEventListener("input", () => {
   const query = elements.diffSearchInput.value.toLowerCase();
@@ -1671,6 +1693,11 @@ elements.settingsForm.addEventListener("submit", async (event) => {
 });
 elements.resetSettings.addEventListener("click", () => fillSettingsForm(defaultSettings));
 document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && !event.defaultPrevented && elements.sidebarToggle.offsetWidth &&
+      elements.sidebarToggle.getAttribute("aria-expanded") === "true" && !document.querySelector("dialog[open]")) {
+    event.preventDefault();
+    setSidebarOpen(false);
+  }
   if (!event.defaultPrevented && (event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey &&
       event.key.toLowerCase() === "f" && !elements.openDiffSearch.disabled &&
       !document.querySelector("dialog[open]")) {

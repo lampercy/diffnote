@@ -49,7 +49,9 @@ button, select, textarea { font: inherit; }
 .brand span { color: #8b949e; font-size: 12px; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 230px; }
 .sidebar-settings { margin-left: auto; color: #c9d1d9; background: #161b22; border: 1px solid #30363d; border-radius: 6px; padding: 6px 8px; cursor: pointer; font-size: 12px; font-weight: 600; }
 .sidebar-settings:hover { background: #21262d; }
+.sidebar-toggle, .sidebar-backdrop { display: none; }
 
+.project-controls { display: contents; }
 .toolbar-field { min-width: 0; }
 .project-section, .branch-section { padding: 0; }
 .project-section label, .branch-section label { display: block; color: #8b949e; font-size: 10px; font-weight: 600; letter-spacing: .08em; margin: 0 0 5px; text-transform: uppercase; }
@@ -202,18 +204,35 @@ kbd { color: #d0d7de; background: rgba(0,0,0,.18); border-radius: 4px; font-size
 .project-dialog input { width: 100%; color: var(--text); background: var(--panel); border: 1px solid var(--border); border-radius: 6px; padding: 10px; }
 .project-dialog footer { display: flex; justify-content: flex-end; gap: 8px; padding: 14px 22px; border-top: 1px solid var(--border); }
 
-@media (max-width: 800px) {
-  body { overflow: auto; }
-  #app { grid-template-rows: auto auto; height: auto; min-height: 100%; }
-  .app-toolbar, .app-body { grid-template-columns: 1fr; }
-  .app-toolbar { flex-wrap: wrap; align-items: end; }
-  .sidebar { max-height: 42vh; }
-  .file-browser { max-height: 32vh; }
-  .review-toolbar { top: 0; padding: 12px; }
+@media (max-width: 800px), (max-width: 1100px) and (orientation: portrait) {
+  #app { height: 100dvh; }
+  .app-toolbar { flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; }
+  .app-body { position: relative; grid-template-columns: minmax(0, 1fr); }
+  .brand { flex: 1; min-width: 0; }
+  .brand > div:last-child { min-width: 0; }
+  .brand-mark { flex-shrink: 0; }
+  .project-controls { order: 1; flex: 0 0 100%; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+  .branch-section { width: auto; }
+  .sidebar-settings { min-height: 36px; margin-left: 0; }
+  .sidebar-toggle { display: block; padding-inline: 10px; }
+  .sidebar-toggle[aria-expanded="true"] { border-color: #58a6ff; }
+  .sidebar { display: none; position: absolute; inset: 0 auto 0 0; width: min(var(--sidebar-width), 90%); z-index: 21; }
+  .sidebar-open .sidebar { display: flex; }
+  .sidebar-open .sidebar-backdrop { display: block; position: absolute; inset: 0; z-index: 20; background: #01040966; }
+  .sidebar .commit-list, .sidebar .file-browser { flex: 1 1 0; min-height: 0; }
+  .sidebar .split-resizer { display: none; }
+  .review-toolbar { min-height: 64px; padding: 10px 12px; }
   .diff-root { padding: 12px 8px 60px; }
+  .primary-button kbd { display: none; }
+}
+
+@media (max-width: 480px) {
+  .project-controls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 800px) {
   .line-number { width: 30px; padding-right: 4px !important; }
   .comment-cell { padding: 8px !important; }
-  .primary-button kbd { display: none; }
   .save-status { display: none; }
   .settings-grid { grid-template-columns: 1fr; }
   .settings-grid .toggle-setting { grid-column: 1; }
