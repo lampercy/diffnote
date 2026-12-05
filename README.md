@@ -11,7 +11,9 @@ DiffNote opens a loopback web server. Add and select local Git repositories from
 
 Use the **Copy review** button or `Ctrl+Shift+Enter` (`Cmd+Shift+Enter` on macOS) to copy all comments for the selected commit as Markdown.
 
-Use **Find in diff** or `Ctrl+F` (`Cmd+F` on macOS) to search the selected diff, including off-screen lines and files collapsed as viewed. Press Enter or Shift+Enter to move between matching lines. Expand context to include more surrounding code in the search.
+Press `Ctrl+F` (`Cmd+F` on macOS) to search commit messages across the selected branch's history, including pages you haven't loaded. Press Escape to clear the filter.
+
+With focus in the review pane, the same shortcut opens **Find in diff**. It searches off-screen lines and files collapsed as viewed. Press Enter or Shift+Enter to move between matching lines. Expand context to include more surrounding code in the search.
 
 When the current branch has tracked uncommitted changes, **Uncommitted tracked changes** appears at the top of the commit list. It includes staged and unstaged edits but excludes untracked files. Select it to leave review comments; reselect it to refresh the diff after editing files. Comments whose lines have changed remain available as unattached comments rather than moving to another line.
 

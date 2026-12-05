@@ -119,6 +119,47 @@ test('history pagination preserves the visible card and scroll offset', async ({
   await expect(page.locator('.commit-card')).toHaveCount(200);
 });
 
+test('Ctrl+F searches commit messages beyond the loaded history page', async ({ page }) => {
+  const commits = Array.from({ length: 51 }, (_, i) => ({
+    hash: `hash${i}`,
+    shortHash: `${i}`,
+    subject: i === 50 ? 'Archived change' : `Commit ${i}`,
+    date: new Date().toISOString(),
+    parents: [],
+  }));
+  await page.route('**/api/state', route => route.fulfill({
+    json: { repository: { root: '/fixture' }, branches: [{ name: 'main', current: true }] },
+  }));
+  await page.route('**/api/commits?**', route => {
+    const params = new URL(route.request().url()).searchParams;
+    const query = params.get('search').toLowerCase();
+    const matches = commits.filter(commit => commit.subject.toLowerCase().includes(query));
+    const offset = Number(params.get('offset'));
+    return route.fulfill({ json: { commits: matches.slice(offset, offset + 50), total: matches.length, tip: 'tip' } });
+  });
+  await page.route('**/api/commits/*?**', route => {
+    const hash = new URL(route.request().url()).pathname.split('/').pop();
+    return route.fulfill({ json: { ...commits.find(commit => commit.hash === hash), files: [] } });
+  });
+  await page.route('**/api/viewed/**', route => route.fulfill({ json: [] }));
+  await page.reload();
+  const cards = page.locator('.commit-card');
+  await expect(cards).toHaveCount(50);
+  await expect(cards.filter({ hasText: 'Archived change' })).toHaveCount(0);
+
+  await page.keyboard.press('ControlOrMeta+f');
+  const search = page.getByRole('searchbox', { name: 'Search commit messages' });
+  await expect(search).toBeFocused();
+  await search.fill('archived');
+  await expect(cards).toHaveCount(1);
+  await expect(cards.first()).toContainText('Archived change');
+  await search.fill('unmatched');
+  await expect(page.getByRole('navigation', { name: 'Commit history' })).toContainText('No matching commits');
+  await search.press('Escape');
+  await expect(search).toHaveValue('');
+  await expect(cards).toHaveCount(50);
+});
+
 test('diff search navigates to matching lines outside the rendered viewport', async ({ page }) => {
   await fixture(page, 4000);
   await page.evaluate(() => {
@@ -162,6 +203,7 @@ test('diff search reveals matches in viewed files and restores collapse when clo
     renderDiff();
   });
   await expect(page.locator('.line-row')).toHaveCount(0);
+  await page.locator('.review-pane').focus();
   await page.keyboard.press('ControlOrMeta+f');
   const search = page.getByRole('searchbox', { name: 'Find in diff' });
   await expect(search).toBeFocused();

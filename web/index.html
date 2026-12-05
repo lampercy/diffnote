@@ -46,7 +46,7 @@
          <span id="commit-count"></span>
       </div>
       <div class="commit-search-wrap">
-        <input id="commit-search" type="search" placeholder="Search commit messages" aria-label="Search commit messages">
+        <input id="commit-search" type="search" placeholder="Search commit messages" aria-label="Search commit messages" autocomplete="off" disabled>
         </div>
         <nav id="commit-list" class="commit-list" aria-label="Commit history"></nav>
         <div id="commit-file-resizer" class="split-resizer" role="separator" aria-label="Resize commit list" aria-orientation="horizontal"></div>
@@ -59,7 +59,7 @@
         </section>
       </aside>
 
-      <main class="review-pane">
+      <main class="review-pane" tabindex="0">
       <header class="review-toolbar">
         <div id="commit-heading" class="commit-heading">
           <h1>Select a commit</h1>

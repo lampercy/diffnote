@@ -135,6 +135,7 @@ async function initialize() {
     const current = state.branches.find((branch) => branch.current);
     state.selectedRef = current?.name || state.branches[0]?.name || "HEAD";
     state.branchSource = branchSourceFor(state.selectedRef);
+    elements.commitSearch.disabled = false;
     renderBranches();
     await loadCommits();
   } catch (error) {
@@ -222,7 +223,12 @@ async function loadCommits() {
   const sequence = ++state.historySequence;
   const requestedRef = state.selectedRef;
   const requestedSearch = state.commitSearch;
+  state.commits = [];
+  state.commitTotal = 0;
+  state.loadingMoreCommits = false;
+  elements.commitCount.textContent = "";
   elements.commitList.replaceChildren(loadingMessage("Loading commits..."));
+  state.loadSequence++;
   state.commit = null;
   closeDiffSearch();
   state.hasWorkingChanges = false;
@@ -254,6 +260,10 @@ async function loadCommits() {
 function renderCommitList() {
   elements.commitCount.textContent = state.commitTotal + Number(state.hasWorkingChanges);
   elements.commitList.replaceChildren();
+  if (state.commitSearch && !state.commits.length) {
+    elements.commitList.append(loadingMessage("No matching commits"));
+    return;
+  }
   if (state.hasWorkingChanges) {
     const button = document.createElement("button");
     button.type = "button";
@@ -368,9 +378,11 @@ async function loadMoreCommits() {
     state.commitTotal = page.total || state.commitTotal;
     renderCommitList();
   } catch (error) {
-    showToast(`Unable to load more commits: ${error.message}`);
+    if (sequence === state.historySequence && requestedRef === state.selectedRef && requestedSearch === state.commitSearch) {
+      showToast(`Unable to load more commits: ${error.message}`);
+    }
   } finally {
-    state.loadingMoreCommits = false;
+    if (sequence === state.historySequence) state.loadingMoreCommits = false;
   }
 }
 
@@ -1525,12 +1537,23 @@ elements.branchSelect.addEventListener("change", async () => {
     renderBranches();
   }
 });
+function filterCommits() {
+  const query = elements.commitSearch.value.trim();
+  if (query === state.commitSearch) return;
+  state.commitSearch = query;
+  void loadCommits();
+}
+
 elements.commitSearch.addEventListener("input", () => {
   clearTimeout(elements.commitSearch.timer);
-  elements.commitSearch.timer = setTimeout(() => {
-    state.commitSearch = elements.commitSearch.value.trim();
-    void loadCommits();
-  }, 300);
+  elements.commitSearch.timer = setTimeout(filterCommits, 300);
+});
+elements.commitSearch.addEventListener("keydown", (event) => {
+  if (event.isComposing || (event.key !== "Enter" && event.key !== "Escape")) return;
+  event.preventDefault();
+  if (event.key === "Escape") elements.commitSearch.value = "";
+  clearTimeout(elements.commitSearch.timer);
+  filterCommits();
 });
 elements.projectSelect.addEventListener("change", async () => {
   try {
@@ -1648,10 +1671,16 @@ elements.settingsForm.addEventListener("submit", async (event) => {
 });
 elements.resetSettings.addEventListener("click", () => fillSettingsForm(defaultSettings));
 document.addEventListener("keydown", (event) => {
-  if ((event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey &&
-      event.key.toLowerCase() === "f" && !elements.openDiffSearch.disabled && !document.querySelector("dialog[open]")) {
-    event.preventDefault();
-    openDiffSearch();
+  if (!event.defaultPrevented && (event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey &&
+      event.key.toLowerCase() === "f" && !document.querySelector("dialog[open]")) {
+    if (elements.reviewPane.contains(event.target) && !elements.openDiffSearch.disabled) {
+      event.preventDefault();
+      openDiffSearch();
+    } else if (!elements.commitSearch.disabled) {
+      event.preventDefault();
+      elements.commitSearch.focus();
+      elements.commitSearch.select();
+    }
   }
   if ((event.ctrlKey || event.metaKey) && event.shiftKey && event.key === "Enter") {
     event.preventDefault();
