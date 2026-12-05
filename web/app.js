@@ -1672,15 +1672,10 @@ elements.settingsForm.addEventListener("submit", async (event) => {
 elements.resetSettings.addEventListener("click", () => fillSettingsForm(defaultSettings));
 document.addEventListener("keydown", (event) => {
   if (!event.defaultPrevented && (event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey &&
-      event.key.toLowerCase() === "f" && !document.querySelector("dialog[open]")) {
-    if (elements.reviewPane.contains(event.target) && !elements.openDiffSearch.disabled) {
-      event.preventDefault();
-      openDiffSearch();
-    } else if (!elements.commitSearch.disabled) {
-      event.preventDefault();
-      elements.commitSearch.focus();
-      elements.commitSearch.select();
-    }
+      event.key.toLowerCase() === "f" && !elements.openDiffSearch.disabled &&
+      !document.querySelector("dialog[open]")) {
+    event.preventDefault();
+    openDiffSearch();
   }
   if ((event.ctrlKey || event.metaKey) && event.shiftKey && event.key === "Enter") {
     event.preventDefault();

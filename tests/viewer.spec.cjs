@@ -119,7 +119,7 @@ test('history pagination preserves the visible card and scroll offset', async ({
   await expect(page.locator('.commit-card')).toHaveCount(200);
 });
 
-test('Ctrl+F searches commit messages beyond the loaded history page', async ({ page }) => {
+test('Ctrl+F opens diff search from the history filter, which still searches unloaded pages', async ({ page }) => {
   const commits = Array.from({ length: 51 }, (_, i) => ({
     hash: `hash${i}`,
     shortHash: `${i}`,
@@ -139,7 +139,10 @@ test('Ctrl+F searches commit messages beyond the loaded history page', async ({ 
   });
   await page.route('**/api/commits/*?**', route => {
     const hash = new URL(route.request().url()).pathname.split('/').pop();
-    return route.fulfill({ json: { ...commits.find(commit => commit.hash === hash), files: [] } });
+    const files = [{ oldPath: 'fixture.txt', newPath: 'fixture.txt', status: 'modified', hunks: [
+      { header: '@@ -1 +1 @@', lines: [{ kind: 'add', newLine: 1, content: '+fixture line' }] },
+    ] }];
+    return route.fulfill({ json: { ...commits.find(commit => commit.hash === hash), files } });
   });
   await page.route('**/api/viewed/**', route => route.fulfill({ json: [] }));
   await page.reload();
@@ -147,9 +150,12 @@ test('Ctrl+F searches commit messages beyond the loaded history page', async ({ 
   await expect(cards).toHaveCount(50);
   await expect(cards.filter({ hasText: 'Archived change' })).toHaveCount(0);
 
-  await page.keyboard.press('ControlOrMeta+f');
   const search = page.getByRole('searchbox', { name: 'Search commit messages' });
-  await expect(search).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Find in diff' })).toBeEnabled();
+  await search.press('ControlOrMeta+f');
+  const diffSearch = page.getByRole('searchbox', { name: 'Find in diff' });
+  await expect(diffSearch).toBeFocused();
+  await diffSearch.press('Escape');
   await search.fill('archived');
   await expect(cards).toHaveCount(1);
   await expect(cards.first()).toContainText('Archived change');
@@ -203,7 +209,6 @@ test('diff search reveals matches in viewed files and restores collapse when clo
     renderDiff();
   });
   await expect(page.locator('.line-row')).toHaveCount(0);
-  await page.locator('.review-pane').focus();
   await page.keyboard.press('ControlOrMeta+f');
   const search = page.getByRole('searchbox', { name: 'Find in diff' });
   await expect(search).toBeFocused();
