@@ -862,6 +862,7 @@ function appendDiffLine(body, file, line) {
     add.className = "add-comment";
     add.textContent = "+";
     add.title = `Comment on ${anchor.side} line ${anchor.line}`;
+    add.setAttribute("aria-label", add.title);
     add.addEventListener("click", () => addComment(anchor));
     codeCell.append(add);
   }
@@ -1074,7 +1075,7 @@ function addComment(anchor) {
   row.classList.add("has-comment");
   const commentRow = renderComment(comment);
   row.after(commentRow);
-  requestAnimationFrame(() => commentRow.querySelector("textarea")?.focus({ preventScroll: true }));
+  commentRow.querySelector("textarea").focus({ preventScroll: true });
 }
 
 function renderComment(comment) {

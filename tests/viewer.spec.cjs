@@ -99,6 +99,27 @@ test('comment creation, typing, deletion and virtual scrolling retain position a
   expect(await anchorTop(page, beforeDelete.key)).toBeCloseTo(beforeDelete.top, 0);
 });
 
+test.describe('touch review', () => {
+  test.use({ viewport: { width: 820, height: 1180 }, isMobile: true, hasTouch: true });
+
+  test('a visible line comment button opens the editor on the first tap', async ({ page }) => {
+    await fixture(page);
+    const row = page.locator('.line-row').nth(2);
+    const button = row.locator('.add-comment');
+    await expect(button).toBeVisible();
+    await expect(button).toHaveAccessibleName('Comment on new line 3');
+    await button.tap();
+    const editor = page.getByRole('textbox', { name: 'Comment for large.js line 3' });
+    await expect(editor).toBeFocused();
+    const save = page.waitForRequest(request => request.method() === 'PUT' && request.url().endsWith('/api/comments/abcd1234'));
+    await editor.fill('Review this line');
+    const request = await save;
+    expect(request.postDataJSON().comments).toMatchObject([
+      { filePath: 'large.js', line: 3, side: 'new', body: 'Review this line' },
+    ]);
+  });
+});
+
 test('history pagination preserves the visible card and scroll offset', async ({ page }) => {
   await page.evaluate(() => {
     state.commits = Array.from({ length: 100 }, (_, i) => ({ hash: `hash${i}`, shortHash: `${i}`, subject: `Commit ${i}`, date: new Date().toISOString(), parents: [] }));
