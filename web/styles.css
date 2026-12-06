@@ -233,6 +233,13 @@ kbd { color: #d0d7de; background: rgba(0,0,0,.18); border-radius: 4px; font-size
 
 @media (max-width: 480px) {
   .project-controls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .review-toolbar { gap: 6px; padding: 8px; }
+  .commit-heading { flex-basis: 100%; }
+  .commit-heading h1 { font-size: 16px; }
+  .toolbar-actions { gap: 6px; }
+  .diff-root { padding-inline: 4px; }
+  .diff-table .line-number { width: 1%; min-width: 0; padding-inline: 3px !important; }
+  .line-code { padding-left: 5px !important; }
 }
 
 @media (max-width: 800px) {

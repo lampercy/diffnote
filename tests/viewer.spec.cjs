@@ -118,6 +118,29 @@ test.describe('touch review', () => {
       { filePath: 'large.js', line: 3, side: 'new', body: 'Review this line' },
     ]);
   });
+
+  test('phone diff zoom fits more code and keeps the same line in view', async ({ page }) => {
+    await page.setViewportSize({ width: 393, height: 873 });
+    await fixture(page);
+    await scroll(page, 9000);
+    const anchor = await page.evaluate(() => captureDiffViewport());
+    const zoom = page.getByRole('combobox', { name: 'Diff zoom' });
+    await expect(zoom).toHaveValue('100');
+    await zoom.selectOption('75');
+
+    const table = page.locator('.diff-table').first();
+    await expect(table).toHaveCSS('font-size', '10.5px');
+    await expect(table).toHaveCSS('line-height', '17px');
+    await settle(page);
+    expect(await anchorTop(page, anchor.key)).toBeCloseTo(anchor.top, 0);
+    await expect(page.locator('.add-comment').first()).toHaveCSS('width', '44px');
+
+    await page.reload();
+    await fixture(page);
+    await expect(zoom).toHaveValue('75');
+    await zoom.selectOption('100');
+    await expect(table).toHaveCSS('font-size', '14px');
+  });
 });
 
 test('history pagination preserves the visible card and scroll offset', async ({ page }) => {

@@ -14,6 +14,7 @@ const virtualBlockLines = 25;
 const virtualOverscan = 800;
 const maxHighlightedLineLength = 2_000;
 const workingID = "working";
+const diffZoomKey = "diffnote.diffZoom";
 
 const state = {
   repository: null,
@@ -74,6 +75,7 @@ const elements = {
   reviewToolbar: document.querySelector(".review-toolbar"),
   commitHeading: document.querySelector("#commit-heading"),
   copyReview: document.querySelector("#copy-review"),
+  diffZoom: document.querySelector("#diff-zoom"),
   openDiffSearch: document.querySelector("#open-diff-search"),
   diffSearchForm: document.querySelector("#diff-search"),
   diffSearchInput: document.querySelector("#diff-search-input"),
@@ -117,6 +119,12 @@ async function api(path, options = {}) {
 }
 
 async function initialize() {
+  try {
+    const savedZoom = localStorage.getItem(diffZoomKey);
+    if ([...elements.diffZoom.options].some((option) => option.value === savedZoom)) elements.diffZoom.value = savedZoom;
+  } catch (_) {
+    // The default remains available when browser storage is blocked.
+  }
   try {
     const [data, settings, projects] = await Promise.all([api("/api/state"), api("/api/settings"), api("/api/projects")]);
     state.settings = { ...defaultSettings, ...settings };
@@ -630,7 +638,9 @@ function renderDescription(body) {
 }
 
 function renderVirtualDiff(files) {
-  const previous = state.virtualDiff?.files === files ? state.virtualDiff : null;
+  const zoom = elements.diffZoom.value;
+  const lineHeight = diffLineHeight();
+  const previous = state.virtualDiff?.files === files && state.virtualDiff.zoom === zoom ? state.virtualDiff : null;
   const priorHeights = new Map(previous?.blocks.map((block, index) => [block.key, previous.heights[index]]) || []);
   const blocks = [];
   const searchMatches = [];
@@ -663,9 +673,9 @@ function renderVirtualDiff(files) {
     }
     if (blocks.length > first) blocks[blocks.length - 1].last = true;
   }
-  const heights = blocks.map((block) => priorHeights.get(block.key) ?? (block.collapsed || block.binary ? 70 : block.lines.length * state.settings.lineHeight + (block.showHeader ? 48 : 0) + (block.showHunk ? 30 : 0) + (block.last ? 19 : 0)));
+  const heights = blocks.map((block) => priorHeights.get(block.key) ?? (block.collapsed || block.binary ? 70 : block.lines.length * lineHeight + (block.showHeader ? 48 : 0) + (block.showHunk ? 30 : 0) + (block.last ? 19 : 0)));
   state.diffMatchIndex = Math.min(state.diffMatchIndex, Math.max(0, searchMatches.length - 1));
-  state.virtualDiff = { files, blocks, searchMatches, heights, heightIndex: createHeightIndex(heights), start: 0, end: 0, container: null, scheduled: false, mounted: new Map(), observer: null };
+  state.virtualDiff = { files, zoom, blocks, searchMatches, heights, heightIndex: createHeightIndex(heights), start: 0, end: 0, container: null, scheduled: false, mounted: new Map(), observer: null };
   const container = document.createElement("div");
   container.className = "virtual-diff";
   state.virtualDiff.container = container;
@@ -1405,6 +1415,16 @@ function formatDate(value) {
   return new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
 }
 
+function diffLineHeight() {
+  return Math.max(16, Math.round(state.settings.lineHeight * Number(elements.diffZoom.value) / 100));
+}
+
+function applyDiffZoom() {
+  const root = document.documentElement;
+  root.style.setProperty("--code-size", `${state.settings.fontSize * Number(elements.diffZoom.value) / 100}px`);
+  root.style.setProperty("--code-line-height", `${diffLineHeight()}px`);
+}
+
 function applySettings() {
   const fonts = {
     github: 'ui-monospace, SFMono-Regular, "SF Mono", Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace',
@@ -1416,8 +1436,7 @@ function applySettings() {
   if (state.settings.theme === "system") delete root.dataset.theme;
   else root.dataset.theme = state.settings.theme;
   root.style.setProperty("--code-font", fonts[state.settings.font] || fonts.github);
-  root.style.setProperty("--code-size", `${state.settings.fontSize}px`);
-  root.style.setProperty("--code-line-height", `${state.settings.lineHeight}px`);
+  applyDiffZoom();
   root.style.setProperty("--sidebar-width", `${state.settings.sidebarWidth}px`);
   root.style.setProperty("--commit-list-height", `${state.settings.commitListHeight}px`);
   root.classList.toggle("no-wrap", !state.settings.wrapLines);
@@ -1632,6 +1651,22 @@ elements.commitList.addEventListener("scroll", () => {
 elements.reviewPane.addEventListener("scroll", scheduleVirtualDiff, { passive: true });
 elements.reviewPane.addEventListener("focusin", () => {
   if (elements.sidebarToggle.offsetWidth) setSidebarOpen(false);
+});
+elements.diffZoom.addEventListener("change", () => {
+  const virtual = state.virtualDiff;
+  const viewport = captureDiffViewport();
+  applyDiffZoom();
+  if (virtual?.container?.isConnected) {
+    disposeVirtualDiff();
+    virtual.container.remove();
+    renderVirtualDiff(virtual.files);
+    restoreDiffViewport(viewport);
+  }
+  try {
+    localStorage.setItem(diffZoomKey, elements.diffZoom.value);
+  } catch (_) {
+    // Zoom still works for the current page.
+  }
 });
 elements.openDiffSearch.addEventListener("click", openDiffSearch);
 elements.diffSearchInput.addEventListener("input", () => {
