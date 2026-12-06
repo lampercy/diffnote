@@ -119,6 +119,36 @@ test.describe('touch review', () => {
     ]);
   });
 
+  test('phone portrait leaves room for code and keeps project controls in the drawer', async ({ page }) => {
+    await page.setViewportSize({ width: 393, height: 740 });
+    await fixture(page);
+    await page.evaluate(() => {
+      state.commit.subject = 'Count completed bounding box detections and extraction results';
+      state.commit.body = 'Review the accuracy centre changes';
+      state.commit.date = new Date().toISOString();
+      const file = state.commit.files[0];
+      file.newPath = 'formx/worker/handlers/logic/accuracy_center.py';
+      file.hunks[0].header = '@@ -1,4000 +1,4000 @@ from common.cloud_storage.application.extraction_artifact_definition import (';
+      file.hunks[0].lines[1] = { kind: 'delete', oldLine: 2, content: '-from common.models.constants import ExtractionSampleInfoKey' };
+      renderCommitHeading();
+      renderDiff();
+    });
+    const row = page.locator('.line-row').first();
+    expect((await row.boundingBox()).y).toBeLessThan(260);
+    await expect(row.locator('.line-number:visible')).toHaveText('1');
+    await expect(page.locator('.line-row.delete .line-number:visible')).toHaveText('2');
+    await expect(row.locator('.add-comment')).toBeVisible();
+    const projectControl = page.getByRole('combobox', { name: 'Select project' });
+    await expect(projectControl).toBeHidden();
+    await page.getByRole('button', { name: 'Commits & files' }).tap();
+    await expect(projectControl).toBeVisible();
+    await page.getByRole('button', { name: 'Commits & files' }).tap();
+    await expect(projectControl).toBeHidden();
+    await page.setViewportSize({ width: 820, height: 1180 });
+    await expect(projectControl).toBeVisible();
+    await expect(row.locator('.line-number:visible')).toHaveCount(2);
+  });
+
   test('phone diff zoom fits more code and keeps the same line in view', async ({ page }) => {
     await page.setViewportSize({ width: 393, height: 873 });
     await fixture(page);

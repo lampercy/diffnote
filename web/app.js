@@ -67,6 +67,7 @@ const elements = {
   fileSearch: document.querySelector("#file-search"),
   fileCount: document.querySelector("#file-count"),
   fileList: document.querySelector("#file-list"),
+  projectControls: document.querySelector(".project-controls"),
   sidebar: document.querySelector("#review-sidebar"),
   sidebarToggle: document.querySelector("#toggle-sidebar"),
   sidebarBackdrop: document.querySelector("#sidebar-backdrop"),
@@ -523,13 +524,24 @@ function setSidebarOpen(open) {
   else if (elements.sidebar.contains(document.activeElement)) toggle.focus({ preventScroll: true });
 }
 
+function arrangePhoneLayout(phone) {
+  if (phone) {
+    elements.sidebar.prepend(elements.projectControls);
+    elements.reviewToolbar.before(elements.commitHeading);
+  } else {
+    elements.sidebarToggle.before(elements.projectControls);
+    elements.reviewToolbar.prepend(elements.commitHeading);
+  }
+  scheduleVirtualDiff();
+}
+
 function renderCommitHeading() {
   elements.commitHeading.replaceChildren();
   const title = document.createElement("h1");
   const detail = document.createElement("p");
   if (!state.commit) {
     title.textContent = "Select a commit";
-    detail.textContent = "Choose a branch and commit from the left.";
+    detail.textContent = "Choose a branch and commit to start reviewing.";
   } else {
     title.textContent = state.commit.subject;
     detail.textContent = state.commit.hash === workingID ? "Tracked changes in the worktree and index • " : `${state.commit.shortHash} by ${state.commit.author} • ${formatDate(state.commit.date)} • `;
@@ -786,6 +798,7 @@ function renderVirtualBlock(block, index) {
       hunkHeader.className = "hunk-header";
       const hunkLabel = document.createElement("span");
       hunkLabel.textContent = block.hunk.header;
+      hunkLabel.title = block.hunk.header;
       hunkHeader.append(hunkLabel);
       if (state.contextLines < 100 && block.expandable) {
         const expand = document.createElement("button");
@@ -1763,6 +1776,9 @@ window.addEventListener("beforeunload", (event) => {
   event.returnValue = "";
 });
 
+const phoneLayout = matchMedia("(max-width: 480px)");
+phoneLayout.addEventListener("change", (event) => arrangePhoneLayout(event.matches));
+if (phoneLayout.matches) arrangePhoneLayout(true);
 initialize();
 
 async function loadProjectPaths(path) {

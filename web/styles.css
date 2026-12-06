@@ -232,13 +232,23 @@ kbd { color: #d0d7de; background: rgba(0,0,0,.18); border-radius: 4px; font-size
 }
 
 @media (max-width: 480px) {
-  .project-controls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .review-toolbar { gap: 6px; padding: 8px; }
-  .commit-heading { flex-basis: 100%; }
+  .app-toolbar { padding: 4px 8px; }
+  .sidebar .project-controls { order: 0; flex: none; grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 10px 12px; border-bottom: 1px solid #30363d; }
+  .review-toolbar { min-height: 0; gap: 6px; padding: 5px 8px; }
+  .commit-heading { padding: 4px 8px 0; }
   .commit-heading h1 { font-size: 16px; }
+  .commit-heading p { margin-top: 2px; font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .toolbar-actions { gap: 6px; }
-  .diff-root { padding-inline: 4px; }
-  .diff-table .line-number { width: 1%; min-width: 0; padding-inline: 3px !important; }
+  .toolbar-actions .icon-button, .toolbar-actions .primary-button { min-height: 36px; padding: 6px 9px; font-size: 14px; }
+  .diff-root { padding: 6px 4px 60px; }
+  .commit-description { margin-bottom: 6px; }
+  .commit-description summary { padding: 4px 9px; font-size: 13px; }
+  .file-header { gap: 8px; padding: 4px 8px; font-size: 12px; }
+  .file-status { display: none; }
+  .hunk-header { min-height: 24px; gap: 6px; padding: 2px 6px; }
+  .hunk-header span { flex: 1; contain: inline-size; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .diff-table .line-number { width: 1%; min-width: 0; padding-inline: 3px !important; color: var(--muted); }
+  .line-row:not(.delete) .line-number:first-child, .line-row.delete .line-number:nth-child(2) { display: none; }
   .line-code { padding-left: 5px !important; }
 }
 
