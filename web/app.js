@@ -1433,8 +1433,7 @@ function formatDate(value) {
 }
 
 function diffLineHeight() {
-  // Keep the viewport from mounting thousands of rows at the lowest zoom levels.
-  return Math.max(4, Math.round(state.settings.lineHeight * state.diffZoom / 100));
+  return Math.round(state.settings.lineHeight * state.diffZoom / 100);
 }
 
 function updateDiffZoomValue() {

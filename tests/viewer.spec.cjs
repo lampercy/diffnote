@@ -169,12 +169,18 @@ test.describe('touch review', () => {
     await fixture(page);
     await expect(zoom).toHaveValue('75');
     await zoom.press('Home');
-    await expect(zoom).toHaveValue('1');
-    await expect(zoom).toHaveAttribute('aria-valuetext', '1%');
-    await expect(table).toHaveCSS('font-size', '0.14px');
-    await expect(table).toHaveCSS('line-height', '4px');
+    await expect(zoom).toHaveValue('40');
+    await expect(zoom).toHaveAttribute('aria-valuetext', '40%');
+    await expect(table).toHaveCSS('font-size', '5.6px');
+    await expect(table).toHaveCSS('line-height', '9px');
     await zoom.fill('100');
     await expect(table).toHaveCSS('font-size', '14px');
+
+    await page.evaluate(() => localStorage.setItem('diffnote.diffZoom', '15'));
+    await page.reload();
+    await fixture(page);
+    await expect(zoom).toHaveValue('40');
+    await expect(table).toHaveCSS('font-size', '5.6px');
   });
 });
 
