@@ -13,7 +13,7 @@ Use the **Copy review** button or `Ctrl+Shift+Enter` (`Cmd+Shift+Enter` on macOS
 
 Press `Ctrl+F` (`Cmd+F` on macOS) or click **Find in diff** to search the selected diff, including off-screen lines and files collapsed as viewed. Press Enter or Shift+Enter to move between matching lines. Expand context to include more surrounding code in the search.
 
-Use **Diff zoom** in the review toolbar to fit more code on a small screen or enlarge the text. The zoom level is saved in your browser.
+Use the **Diff zoom** slider in the review toolbar to fit more code on a small screen or enlarge the text. The slider ranges from 1% to 125% and saves its value in your browser.
 
 Use the **Search commit messages** field to filter the selected branch's history, including pages you haven't loaded. Press Escape in the field to clear the filter.
 

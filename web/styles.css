@@ -108,6 +108,9 @@ button, select, textarea { font: inherit; }
 .primary-button:hover:not(:disabled) { background: #1a7f37; }
 .primary-button:disabled { cursor: not-allowed; opacity: .45; }
 .toolbar-actions { flex: none; display: flex; align-items: center; gap: 8px; }
+.diff-zoom { display: flex; align-items: center; gap: 4px; min-height: 36px; }
+.diff-zoom input { width: 100px; min-height: 36px; margin: 0; accent-color: var(--accent); }
+.diff-zoom output { width: 4ch; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; text-align: right; }
 .icon-button { color: var(--text); background: var(--panel); border: 1px solid var(--border); border-radius: 7px; padding: 8px 11px; font-weight: 600; cursor: pointer; }
 .icon-button:hover { background: var(--bg); }
 .diff-search:not([hidden]) { flex: 0 0 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
@@ -162,11 +165,11 @@ kbd { color: #d0d7de; background: rgba(0,0,0,.18); border-radius: 4px; font-size
 .syntax-string { color: #0a3069; }
 .syntax-comment { color: #6e7781; font-style: italic; }
 .syntax-number { color: #0550ae; }
-.add-comment { position: absolute; right: 8px; top: 1px; display: none; width: 22px; height: 18px; border: 0; border-radius: 4px; color: white; background: var(--accent); cursor: pointer; line-height: 16px; }
+.add-comment { position: absolute; right: 8px; top: 1px; display: none; width: 22px; height: 18px; max-height: 100%; overflow: hidden; border: 0; border-radius: 4px; color: white; background: var(--accent); cursor: pointer; line-height: 16px; }
 .line-row:hover .add-comment, .line-row.has-comment .add-comment { display: block; }
 @media (any-pointer: coarse), (hover: none) {
   .line-code { padding-right: 44px !important; }
-  .add-comment { display: block; top: 0; right: 0; width: 44px; height: 100%; padding: 0; color: var(--accent); background: transparent; font-size: 18px; touch-action: manipulation; }
+  .add-comment { display: block; top: 0; right: 0; width: 44px; height: 100%; padding: 0; color: var(--accent); background: transparent; font-size: min(18px, var(--code-line-height)); line-height: 1; touch-action: manipulation; }
   .add-comment:active { background: var(--selected); }
 }
 .comment-cell { padding: 10px 38px 14px 78px !important; background: #fff8c5; border-top: 1px solid #d4a72c66; border-bottom: 1px solid #d4a72c66; }
@@ -238,7 +241,8 @@ kbd { color: #d0d7de; background: rgba(0,0,0,.18); border-radius: 4px; font-size
   .commit-heading { padding: 4px 8px 0; }
   .commit-heading h1 { font-size: 16px; }
   .commit-heading p { margin-top: 2px; font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .toolbar-actions { gap: 6px; }
+  .toolbar-actions { max-width: 100%; flex-wrap: wrap; gap: 6px; }
+  .diff-zoom input { width: clamp(64px, 24vw, 100px); }
   .toolbar-actions .icon-button, .toolbar-actions .primary-button { min-height: 36px; padding: 6px 9px; font-size: 14px; }
   .diff-root { padding: 6px 4px 60px; }
   .commit-description { margin-bottom: 6px; }

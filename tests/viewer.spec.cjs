@@ -154,9 +154,9 @@ test.describe('touch review', () => {
     await fixture(page);
     await scroll(page, 9000);
     const anchor = await page.evaluate(() => captureDiffViewport());
-    const zoom = page.getByRole('combobox', { name: 'Diff zoom' });
+    const zoom = page.getByRole('slider', { name: 'Diff zoom' });
     await expect(zoom).toHaveValue('100');
-    await zoom.selectOption('75');
+    await zoom.fill('75');
 
     const table = page.locator('.diff-table').first();
     await expect(table).toHaveCSS('font-size', '10.5px');
@@ -168,7 +168,12 @@ test.describe('touch review', () => {
     await page.reload();
     await fixture(page);
     await expect(zoom).toHaveValue('75');
-    await zoom.selectOption('100');
+    await zoom.press('Home');
+    await expect(zoom).toHaveValue('1');
+    await expect(zoom).toHaveAttribute('aria-valuetext', '1%');
+    await expect(table).toHaveCSS('font-size', '0.14px');
+    await expect(table).toHaveCSS('line-height', '4px');
+    await zoom.fill('100');
     await expect(table).toHaveCSS('font-size', '14px');
   });
 });

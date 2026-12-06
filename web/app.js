@@ -30,6 +30,7 @@ const state = {
   files: [],
   fileSearch: "",
   diffSearch: "",
+  diffZoom: 100,
   diffMatchIndex: 0,
   comments: [],
   orphans: [],
@@ -77,6 +78,7 @@ const elements = {
   commitHeading: document.querySelector("#commit-heading"),
   copyReview: document.querySelector("#copy-review"),
   diffZoom: document.querySelector("#diff-zoom"),
+  diffZoomValue: document.querySelector("#diff-zoom-value"),
   openDiffSearch: document.querySelector("#open-diff-search"),
   diffSearchForm: document.querySelector("#diff-search"),
   diffSearchInput: document.querySelector("#diff-search-input"),
@@ -121,11 +123,13 @@ async function api(path, options = {}) {
 
 async function initialize() {
   try {
-    const savedZoom = localStorage.getItem(diffZoomKey);
-    if ([...elements.diffZoom.options].some((option) => option.value === savedZoom)) elements.diffZoom.value = savedZoom;
+    const savedZoom = Number(localStorage.getItem(diffZoomKey));
+    if (Number.isInteger(savedZoom) && savedZoom > 0) elements.diffZoom.valueAsNumber = savedZoom;
   } catch (_) {
     // The default remains available when browser storage is blocked.
   }
+  state.diffZoom = elements.diffZoom.valueAsNumber;
+  updateDiffZoomValue();
   try {
     const [data, settings, projects] = await Promise.all([api("/api/state"), api("/api/settings"), api("/api/projects")]);
     state.settings = { ...defaultSettings, ...settings };
@@ -650,7 +654,7 @@ function renderDescription(body) {
 }
 
 function renderVirtualDiff(files) {
-  const zoom = elements.diffZoom.value;
+  const zoom = state.diffZoom;
   const lineHeight = diffLineHeight();
   const previous = state.virtualDiff?.files === files && state.virtualDiff.zoom === zoom ? state.virtualDiff : null;
   const priorHeights = new Map(previous?.blocks.map((block, index) => [block.key, previous.heights[index]]) || []);
@@ -1429,12 +1433,19 @@ function formatDate(value) {
 }
 
 function diffLineHeight() {
-  return Math.max(16, Math.round(state.settings.lineHeight * Number(elements.diffZoom.value) / 100));
+  // Keep the viewport from mounting thousands of rows at the lowest zoom levels.
+  return Math.max(4, Math.round(state.settings.lineHeight * state.diffZoom / 100));
+}
+
+function updateDiffZoomValue() {
+  const value = `${elements.diffZoom.value}%`;
+  elements.diffZoomValue.value = value;
+  elements.diffZoom.setAttribute("aria-valuetext", value);
 }
 
 function applyDiffZoom() {
   const root = document.documentElement;
-  root.style.setProperty("--code-size", `${state.settings.fontSize * Number(elements.diffZoom.value) / 100}px`);
+  root.style.setProperty("--code-size", `${state.settings.fontSize * state.diffZoom / 100}px`);
   root.style.setProperty("--code-line-height", `${diffLineHeight()}px`);
 }
 
@@ -1665,9 +1676,13 @@ elements.reviewPane.addEventListener("scroll", scheduleVirtualDiff, { passive: t
 elements.reviewPane.addEventListener("focusin", () => {
   if (elements.sidebarToggle.offsetWidth) setSidebarOpen(false);
 });
+elements.diffZoom.addEventListener("input", updateDiffZoomValue);
 elements.diffZoom.addEventListener("change", () => {
+  if (state.diffZoom === elements.diffZoom.valueAsNumber) return;
   const virtual = state.virtualDiff;
   const viewport = captureDiffViewport();
+  state.diffZoom = elements.diffZoom.valueAsNumber;
+  updateDiffZoomValue();
   applyDiffZoom();
   if (virtual?.container?.isConnected) {
     disposeVirtualDiff();
@@ -1676,7 +1691,7 @@ elements.diffZoom.addEventListener("change", () => {
     restoreDiffViewport(viewport);
   }
   try {
-    localStorage.setItem(diffZoomKey, elements.diffZoom.value);
+    localStorage.setItem(diffZoomKey, String(state.diffZoom));
   } catch (_) {
     // Zoom still works for the current page.
   }
